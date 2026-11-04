@@ -1,0 +1,487 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Teach the Computer to Draw</title>
+  <style>
+    :root {
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      color: #1f2937;
+      background: #f5f7fb;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; }
+    header {
+      background: white;
+      border-bottom: 1px solid #dbe2ea;
+      padding: 20px;
+      text-align: center;
+    }
+    h1 { margin: 0 0 6px; font-size: clamp(1.6rem, 4vw, 2.5rem); }
+    header p { margin: 0; color: #5b6574; }
+    main {
+      max-width: 1100px;
+      margin: 24px auto;
+      padding: 0 16px 32px;
+      display: grid;
+      grid-template-columns: 320px 1fr;
+      gap: 20px;
+    }
+    .card {
+      background: white;
+      border: 1px solid #dbe2ea;
+      border-radius: 18px;
+      padding: 18px;
+      box-shadow: 0 10px 30px rgba(31, 41, 55, 0.06);
+    }
+    h2 { margin-top: 0; font-size: 1.2rem; }
+    label { display: block; font-weight: 700; margin-bottom: 6px; }
+    input, button { font: inherit; }
+    input {
+      width: 100%;
+      border: 1px solid #c8d1dc;
+      border-radius: 10px;
+      padding: 10px 12px;
+      margin-bottom: 10px;
+      background: white;
+    }
+    button {
+      border: 0;
+      border-radius: 12px;
+      padding: 11px 14px;
+      font-weight: 800;
+      cursor: pointer;
+      background: #e8edf4;
+      color: #1f2937;
+    }
+    button.primary { background: #2563eb; color: white; }
+    button.success { background: #0f9d58; color: white; }
+    button.danger { background: #dc2626; color: white; }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    .button-row { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
+    #canvasWrap {
+      position: relative;
+      width: min(100%, 640px);
+      margin: 0 auto;
+    }
+    canvas {
+      width: 100%;
+      aspect-ratio: 1 / 1;
+      display: block;
+      background: white;
+      border: 4px solid #111827;
+      border-radius: 18px;
+      touch-action: none;
+      cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='12' r='6' fill='%23000000'/%3E%3C/svg%3E") 12 12, crosshair;
+    }
+    .status {
+      margin-top: 14px;
+      padding: 12px;
+      border-radius: 12px;
+      background: #eef4ff;
+      min-height: 48px;
+      font-weight: 700;
+    }
+    .category-list { display: grid; gap: 10px; margin-top: 14px; }
+    .category-item {
+      border: 2px solid #dbe2ea;
+      border-radius: 14px;
+      padding: 12px;
+      background: white;
+      text-align: left;
+      width: 100%;
+      transition: transform .15s ease, border-color .15s ease, box-shadow .15s ease;
+    }
+    .category-item:hover { transform: translateY(-1px); }
+    .category-item.selected { border-color: #2563eb; box-shadow: 0 0 0 3px #dbeafe; }
+    .category-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-weight: 800; }
+    .star { font-size: 1.35rem; filter: grayscale(1); opacity: .35; }
+    .star.earned { filter: none; opacity: 1; animation: starPop .45s ease; }
+    @keyframes starPop { 50% { transform: scale(1.45) rotate(10deg); } }
+    .progress {
+      height: 10px;
+      background: #e5e7eb;
+      border-radius: 999px;
+      overflow: hidden;
+      margin-top: 7px;
+    }
+    .progress > div { height: 100%; background: #2563eb; transition: width .35s ease; }
+    .score-board {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-top: 14px;
+    }
+    .score-card { background: #f3f6fb; border-radius: 14px; padding: 12px; text-align: center; }
+    .score-number { display: block; font-size: 1.55rem; font-weight: 900; }
+    .robot-overlay {
+      position: absolute;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      background: rgba(255,255,255,.92);
+      border-radius: 18px;
+      z-index: 3;
+    }
+    .robot-overlay[hidden] { display: none; }
+    .robot-brain { text-align: center; font-weight: 900; font-size: 1.15rem; }
+    .robot { font-size: 4.5rem; display: block; animation: robotThink .8s ease-in-out infinite alternate; }
+    .brain-dots span { display: inline-block; animation: dotBounce .9s infinite; }
+    .brain-dots span:nth-child(2) { animation-delay: .15s; }
+    .brain-dots span:nth-child(3) { animation-delay: .3s; }
+    @keyframes robotThink { to { transform: translateY(-8px) rotate(3deg); } }
+    @keyframes dotBounce { 50% { transform: translateY(-7px); } }
+    .guess-box {
+      margin-top: 16px;
+      text-align: center;
+      padding: 18px;
+      border: 2px dashed #93a3b8;
+      border-radius: 14px;
+      font-size: 1.2rem;
+    }
+    .tiny { color: #667085; font-size: 0.9rem; }
+    .mode-badge {
+      display: inline-block;
+      padding: 5px 9px;
+      border-radius: 999px;
+      background: #eef2ff;
+      color: #3730a3;
+      font-weight: 800;
+      font-size: 0.85rem;
+      margin-bottom: 10px;
+    }
+    @media (max-width: 820px) {
+      main { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Teach the Computer to Draw</h1>
+    <p>Give the computer 15 examples for each drawing, then test what it learned.</p>
+  </header>
+
+  <main>
+    <section class="card">
+      <h2>1. Create categories</h2>
+      <label for="categoryName">Category name</label>
+      <input id="categoryName" maxlength="20" placeholder="Example: Cat" />
+      <button id="addCategory" class="primary">Add Category</button>
+      <p class="tiny">Use at least two categories. Each category needs 15 drawings.</p>
+
+      <div id="categoryList" class="category-list"></div>
+
+      <hr style="border:none;border-top:1px solid #e5e7eb;margin:18px 0;" />
+
+      <h2>2. Choose a category</h2>
+      <p class="tiny">Tap a category in the list above to select it.</p>
+      <button id="addExample" class="success">Save This Drawing</button>
+
+      <div class="button-row">
+        <button id="trainBtn" class="primary" disabled>Train Computer</button>
+        <button id="resetBtn" class="danger">Reset Game</button>
+      </div>
+    </section>
+
+    <section class="card">
+      <div id="modeBadge" class="mode-badge">Teaching Mode</div>
+      <h2 id="canvasTitle">Draw an example</h2>
+      <div id="canvasWrap">
+        <canvas id="drawCanvas" width="420" height="420" aria-label="Drawing canvas"></canvas>
+        <div id="robotOverlay" class="robot-overlay" hidden>
+          <div class="robot-brain"><span class="robot">🤖</span>My robot brain is learning<span class="brain-dots"><span>.</span><span>.</span><span>.</span></span></div>
+        </div>
+      </div>
+      <div class="button-row" style="justify-content:center;">
+        <button id="clearBtn">Clear</button>
+        <button id="guessBtn" class="primary" disabled>Guess My Drawing</button>
+      </div>
+      <div id="status" class="status">Add two categories to begin.</div>
+      <div id="guessBox" class="guess-box" hidden></div>
+      <div class="score-board" aria-label="Computer accuracy score">
+        <div class="score-card"><span id="accuracyScore" class="score-number">—</span>🏆 Accuracy</div>
+        <div class="score-card"><span id="testCount" class="score-number">0</span>Tests</div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const canvas = document.getElementById('drawCanvas');
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    const categoryName = document.getElementById('categoryName');
+    const addCategory = document.getElementById('addCategory');
+    const categoryList = document.getElementById('categoryList');
+    const EXAMPLES_REQUIRED = 15;
+    const addExample = document.getElementById('addExample');
+    const trainBtn = document.getElementById('trainBtn');
+    const resetBtn = document.getElementById('resetBtn');
+    const clearBtn = document.getElementById('clearBtn');
+    const guessBtn = document.getElementById('guessBtn');
+    const status = document.getElementById('status');
+    const guessBox = document.getElementById('guessBox');
+    const modeBadge = document.getElementById('modeBadge');
+    const canvasTitle = document.getElementById('canvasTitle');
+    const robotOverlay = document.getElementById('robotOverlay');
+    const accuracyScore = document.getElementById('accuracyScore');
+    const testCount = document.getElementById('testCount');
+
+    let drawing = false;
+    let categories = [];
+    let trained = false;
+    let model = null;
+    let selectedCategory = 0;
+    let correctGuesses = 0;
+    let totalGuesses = 0;
+    let awaitingFeedback = false;
+
+    function clearCanvas() {
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      guessBox.hidden = true;
+    }
+    clearCanvas();
+
+    function pointerPosition(event) {
+      const rect = canvas.getBoundingClientRect();
+      const x = (event.clientX - rect.left) * (canvas.width / rect.width);
+      const y = (event.clientY - rect.top) * (canvas.height / rect.height);
+      return { x, y };
+    }
+
+    canvas.addEventListener('pointerdown', (event) => {
+      drawing = true;
+      canvas.setPointerCapture(event.pointerId);
+      const p = pointerPosition(event);
+      ctx.beginPath();
+      ctx.moveTo(p.x, p.y);
+    });
+
+    canvas.addEventListener('pointermove', (event) => {
+      if (!drawing) return;
+      const p = pointerPosition(event);
+      ctx.strokeStyle = '#111111';
+      ctx.lineWidth = 18;
+      ctx.lineTo(p.x, p.y);
+      ctx.stroke();
+    });
+
+    function stopDrawing() { drawing = false; }
+    canvas.addEventListener('pointerup', stopDrawing);
+    canvas.addEventListener('pointercancel', stopDrawing);
+    canvas.addEventListener('pointerleave', stopDrawing);
+
+    function normalizeName(name) {
+      return name.trim().replace(/\s+/g, ' ');
+    }
+
+    function updateUI() {
+      categoryList.innerHTML = '';
+
+      categories.forEach((category, index) => {
+        const item = document.createElement('button');
+        item.type = 'button';
+        item.className = `category-item${index === selectedCategory ? ' selected' : ''}`;
+        item.setAttribute('aria-pressed', index === selectedCategory ? 'true' : 'false');
+        item.setAttribute('aria-label', `${category.name}, ${category.examples.length} of ${EXAMPLES_REQUIRED} examples`);
+        const percent = Math.min(100, category.examples.length / EXAMPLES_REQUIRED * 100);
+        const complete = category.examples.length >= EXAMPLES_REQUIRED;
+        item.innerHTML = `
+          <div class="category-top">
+            <span>${escapeHtml(category.name)}</span>
+            <span class="star ${complete ? 'earned' : ''}" title="${complete ? 'Star earned!' : 'Complete ${EXAMPLES_REQUIRED} drawings to earn a star'}">⭐</span>
+          </div>
+          <div class="progress" role="progressbar" aria-valuemin="0" aria-valuemax="${EXAMPLES_REQUIRED}" aria-valuenow="${category.examples.length}">
+            <div style="width:${percent}%"></div>
+          </div>
+        `;
+        item.addEventListener('click', () => {
+          if (trained) return;
+          selectedCategory = index;
+          updateUI();
+          status.textContent = `Draw an example of ${category.name}, then save it.`;
+        });
+        categoryList.appendChild(item);
+      });
+
+      const ready = categories.length >= 2 && categories.every(c => c.examples.length >= EXAMPLES_REQUIRED);
+      trainBtn.disabled = !ready || trained;
+      addExample.disabled = trained || categories.length === 0;
+      guessBtn.disabled = !trained;
+      accuracyScore.textContent = totalGuesses ? `${Math.round(correctGuesses / totalGuesses * 100)}%` : '—';
+      testCount.textContent = totalGuesses;
+
+      if (trained) {
+        modeBadge.textContent = 'Testing Mode';
+        canvasTitle.textContent = 'Draw something new';
+        status.textContent = 'The computer is ready. Draw something and click “Guess My Drawing.”';
+      } else if (categories.length < 2) {
+        status.textContent = 'Add at least two categories to begin.';
+      } else if (!ready) {
+        status.textContent = 'Fill every progress bar to earn all the stars.';
+      } else {
+        status.textContent = 'All stars earned! Click “Train Computer.”';
+      }
+    }
+
+    function escapeHtml(text) {
+      return text.replace(/[&<>'"]/g, char => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;'
+      }[char]));
+    }
+
+    addCategory.addEventListener('click', () => {
+      const name = normalizeName(categoryName.value);
+      if (!name) return;
+      if (categories.some(c => c.name.toLowerCase() === name.toLowerCase())) {
+        status.textContent = 'That category already exists.';
+        return;
+      }
+      categories.push({ name, examples: [] });
+      selectedCategory = categories.length - 1;
+      categoryName.value = '';
+      updateUI();
+    });
+
+    categoryName.addEventListener('keydown', event => {
+      if (event.key === 'Enter') addCategory.click();
+    });
+
+    function getFeatureVector() {
+      const size = 20;
+      const temp = document.createElement('canvas');
+      temp.width = size;
+      temp.height = size;
+      const tctx = temp.getContext('2d');
+      tctx.drawImage(canvas, 0, 0, size, size);
+      const pixels = tctx.getImageData(0, 0, size, size).data;
+      const vector = [];
+      for (let i = 0; i < pixels.length; i += 4) {
+        const gray = (pixels[i] + pixels[i + 1] + pixels[i + 2]) / 3;
+        vector.push((255 - gray) / 255);
+      }
+      return vector;
+    }
+
+    function hasDrawing(vector) {
+      return vector.reduce((sum, value) => sum + value, 0) > 2;
+    }
+
+    addExample.addEventListener('click', () => {
+      if (!categories.length || trained) return;
+      const category = categories[selectedCategory];
+      if (!category) return;
+      if (category.examples.length >= EXAMPLES_REQUIRED) {
+        status.textContent = `${category.name} already has ${EXAMPLES_REQUIRED} drawings.`;
+        return;
+      }
+      const vector = getFeatureVector();
+      if (!hasDrawing(vector)) {
+        status.textContent = 'Please draw something before saving the example.';
+        return;
+      }
+      category.examples.push(vector);
+      clearCanvas();
+      updateUI();
+    });
+
+    function distance(a, b) {
+      let total = 0;
+      for (let i = 0; i < a.length; i++) {
+        const d = a[i] - b[i];
+        total += d * d;
+      }
+      return Math.sqrt(total);
+    }
+
+    function buildModel() {
+      model = categories.map(category => ({
+        name: category.name,
+        examples: category.examples
+      }));
+      trained = true;
+      updateUI();
+      clearCanvas();
+    }
+
+    trainBtn.addEventListener('click', () => {
+      status.textContent = 'The robot brain is learning from your drawings...';
+      robotOverlay.hidden = false;
+      trainBtn.disabled = true;
+      setTimeout(() => {
+        buildModel();
+        robotOverlay.hidden = true;
+      }, 1800);
+    });
+
+    guessBtn.addEventListener('click', () => {
+      if (!trained || !model) return;
+      const vector = getFeatureVector();
+      if (!hasDrawing(vector)) {
+        status.textContent = 'Please draw something before asking for a guess.';
+        return;
+      }
+
+      const scored = model.map(category => {
+        const distances = category.examples.map(example => distance(vector, example));
+        distances.sort((a, b) => a - b);
+        const nearest = distances.slice(0, 3);
+        const score = nearest.reduce((sum, value) => sum + value, 0) / nearest.length;
+        return { name: category.name, score };
+      }).sort((a, b) => a.score - b.score);
+
+      const best = scored[0];
+      const second = scored[1] || { score: best.score + 1 };
+      const margin = Math.max(0, second.score - best.score);
+      const confidence = Math.max(50, Math.min(99, Math.round(50 + margin * 55)));
+
+      awaitingFeedback = true;
+      guessBox.hidden = false;
+      guessBox.innerHTML = `
+        I think this is <strong>${escapeHtml(best.name)}</strong><br>
+        <span class="tiny">Confidence: ${confidence}%</span>
+        <div class="button-row" style="justify-content:center;">
+          <button id="correctBtn" class="success">✓ Correct</button>
+          <button id="wrongBtn" class="danger">✗ Incorrect</button>
+        </div>`;
+      status.textContent = 'Tell the computer whether its guess was correct.';
+      document.getElementById('correctBtn').addEventListener('click', () => recordResult(true));
+      document.getElementById('wrongBtn').addEventListener('click', () => recordResult(false));
+    });
+
+
+    function recordResult(wasCorrect) {
+      if (!awaitingFeedback) return;
+      awaitingFeedback = false;
+      totalGuesses += 1;
+      if (wasCorrect) correctGuesses += 1;
+      updateUI();
+      guessBox.innerHTML = wasCorrect
+        ? '<strong>Great!</strong> The computer earned a point. 🏆'
+        : '<strong>Good teaching!</strong> The computer will need more varied examples.';
+      status.textContent = 'Clear the canvas and try another test drawing.';
+    }
+
+    clearBtn.addEventListener('click', clearCanvas);
+
+    resetBtn.addEventListener('click', () => {
+      categories = [];
+      trained = false;
+      model = null;
+      selectedCategory = 0;
+      correctGuesses = 0;
+      totalGuesses = 0;
+      awaitingFeedback = false;
+      robotOverlay.hidden = true;
+      modeBadge.textContent = 'Teaching Mode';
+      canvasTitle.textContent = 'Draw an example';
+      clearCanvas();
+      updateUI();
+    });
+
+    updateUI();
+  </script>
+</body>
+</html>
